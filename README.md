@@ -1,58 +1,144 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TaskFlow: Task Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel Developer Practical Assessment for Kanishka Software Pvt. Ltd.
 
-## About Laravel
+Administrators and employees use TaskFlow to create, assign, track and work on tasks. Each task follows the workflow **Pending → In Progress → Testing → Completed**, can have image attachments and keeps an activity history.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Framework:** Laravel 13, PHP 8.3+
+- **Database:** MySQL 8
+- **UI:** Laravel Blade + Tailwind CSS (built with Vite)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 1. Setup
 
-## Learning Laravel
+### Requirements
+- PHP 8.3+ with `pdo_mysql`, `fileinfo` and `gd` enabled
+- Composer 2
+- Node.js 20+ and npm
+- MySQL 8
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Steps
 
 ```bash
-composer require laravel/boost --dev
+# 1. Install dependencies
+composer install
+npm install
 
-php artisan boost:install
+# 2. Environment
+cp .env.example .env
+php artisan key:generate
+
+# 3. Create the database
+mysql -u root -e "CREATE DATABASE kanishka_tasks CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# 4. Run migrations and seed sample data
+php artisan migrate --seed
+
+# 5. Build front-end assets
+npm run build
+
+# 6. Start the app
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open **http://127.0.0.1:8000**. It redirects to the login page.
 
-## Contributing
+To reset the database later: `php artisan migrate:fresh --seed`
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Database configuration (`.env`)
 
-## Code of Conduct
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=kanishka_tasks
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+The MySQL connection is set to use the **InnoDB** engine in `config/database.php`. Some local setups such as WAMP default to MyISAM, which breaks the migrations and ignores foreign keys.
 
-## Security Vulnerabilities
+### PHP upload limits
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The app allows up to 5 images of 5 MB each per upload. If your `php.ini` has lower limits, larger images are rejected. To allow the full size, set:
 
-## License
+```ini
+upload_max_filesize = 6M
+post_max_size = 32M
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## 2. Sample login credentials
+
+All accounts use the password **`password`**.
+
+| Role | Name | Email |
+|---|---|---|
+| Administrator | Aisha Admin | `admin@gmail.com` |
+| Administrator | Rahul Manager | `manager@gmail.com` |
+| Employee | Priya Sharma | `priya@gmail.com` |
+| Employee | Arjun Mehta | `arjun@gmail.com` |
+| Employee | Sneha Patil | `sneha@gmail.com` |
+| Employee (deactivated) | Former Employee | `former@gmail.com` (cannot use the app) |
+
+The seeder also creates 12 sample tasks with different statuses, priorities and visibility settings.
+
+---
+
+## 3. Web routes
+
+| Screen | Route |
+|---|---|
+| Login | `GET /login` |
+| Task list (search, filters, status counters) | `GET /tasks` |
+| Create task | `GET /tasks/create` |
+| Task details (status, assignee, images, activity) | `GET /tasks/{id}` |
+| Edit task (admins also assign / reassign here) | `GET /tasks/{id}/edit` |
+| Change status | `PATCH /tasks/{id}/status` |
+| Upload / view images | `POST /tasks/{id}/attachments`, `GET /tasks/{id}/attachments/{attachmentId}` |
+
+---
+
+## 4. Business rules
+
+### Who can see a task
+- **Administrator:** every task.
+- **Employee:** tasks they created, tasks assigned to them, and tasks with **Team** visibility.
+- **Private** tasks (the default) are visible only to the creator, the assignee and admins. **Team** tasks can be viewed by every employee, but not changed.
+
+
+---
+
+## 5. Database design
+
+```
+users (id, name, email, password, role, is_active, …)
+  ├──< tasks.created_by
+  └──< tasks.assigned_to   (nullable)
+
+tasks (id, title, description, status, priority, visibility, due_date,
+       created_by, assigned_to, completed_at, timestamps, deleted_at)
+  ├──< task_attachments (task_id, uploaded_by, path, original_name)
+  └──< task_activities  (task_id, user_id, action, old_value, new_value, created_at)
+```
+
+- `created_by` and `assigned_to` are separate, because the person who raised a task and the person responsible for it can be different, and the permissions depend on both.
+- `task_activities` records every create, edit, status change, reassignment and image upload, and is shown on the task page.
+
+---
+
+## 6. Security
+
+- Session login with CSRF protection. The session is regenerated on login and cleared on logout.
+- Permissions are checked on the server in `TaskPolicy` for every action, not only by hiding buttons.
+- Images are stored in private storage (`storage/app/private`), not in `public/`. They are served through the controller, which checks that the user can view the task.
+- Uploads must be JPG, PNG, GIF or WEBP, max 5 MB each and max 5 at a time. SVG is not allowed.
+
+---
+
+## AI usage note
+
+- **Tool:** Claude (Claude Code, Anthropic) was used as a coding assistant.
+- **Used for:** seeders , Blade views from my requirements, and drafting this README and little bit in image store part.
